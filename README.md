@@ -201,9 +201,11 @@ sound. Two-capture presets can take longer to prepare. The pedal switches on an 
 and smooths the first 16 samples without inserting a mute or switching to clean guitar. Bypass
 continues to pass your input through.
 
-An unassigned position deliberately plays the clean input. A damaged capture or invalid cabinet instead
-leaves the previous slot and LED selected. Turn away and back to retry. If the pedal boots without a
-valid preset it passes the input through. See [the switching checks](docs/preset-switching.md) for the
+An empty slot stored in the bank plays the clean input. If `pack_models.py` wrote fewer presets than
+the selector has positions, selecting a position beyond the bank keeps the previous sound and LED.
+A damaged capture or invalid cabinet also keeps the previous slot. Turn away and back to retry.
+If the pedal boots without a valid preset it passes the input through.
+See [the switching checks](docs/preset-switching.md) for the
 test procedure and hardware limits.
 
 ### Updating the bank
