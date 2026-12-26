@@ -105,7 +105,9 @@ function mix(bytes: Uint8Array, warnings: string[]): Source[] {
       throw new Error('Invalid Mix stage.');
     const raw = atob(s.data);
     if (raw.length > 4 * MiB || btoa(raw) !== s.data) throw new Error('Invalid Mix file data.');
-    return { type: s.type, name: s.name, bytes: Uint8Array.from(raw, c => c.charCodeAt(0)), slim: 1, normalize: false };
+    const bytes = new Uint8Array(raw.length);
+    for (let j = 0; j < raw.length; j++) bytes[j] = raw.charCodeAt(j);
+    return { type: s.type, name: s.name, bytes, slim: 1, normalize: false };
   });
 }
 
