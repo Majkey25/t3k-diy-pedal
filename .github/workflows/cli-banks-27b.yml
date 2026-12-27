@@ -1,0 +1,28 @@
+name: Compare cabinet conversion and bank packing
+on:
+  push:
+    branches: ['ci/cli-banks-27b']
+permissions:
+  contents: read
+jobs:
+  compare:
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 568d4d1a048afbfda9732752846edc4384e34395
+          test "$(git rev-parse HEAD^^)" = 4ab84dfea8fbb4399c83f6ecb81f89c542e2fb91
+          python3 -B -W error -m unittest -v test_pack_models
+          python3 -B compare_cli.py
