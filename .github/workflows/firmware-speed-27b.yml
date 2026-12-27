@@ -1,0 +1,51 @@
+name: Compare firmware builds
+on:
+  push:
+    branches: ['ci/firmware-speed-27b']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+          fetch-depth: 3
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4171a88e5991fcf7a2e1385d67111057ea626b31
+          test "$(git rev-parse HEAD^^)" = 4ab84dfea8fbb4399c83f6ecb81f89c542e2fb91
+          test "$(git diff --name-only HEAD^^ HEAD^)" = .github/workflows/firmware.yml
+          sudo apt-get -qq update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+          arm-none-eabi-gcc --version
+          nproc
+          lscpu | grep 'Model name'
+          mkdir -p "$RUNNER_TEMP/images"
+          dir="$RUNNER_TEMP/images"
+          i=0
+          for label in serial parallel parallel serial serial parallel; do
+            i=$((i + 1))
+            make clean-all > "$dir/clean.log"
+            test ! -f libDaisy/build/libdaisy.a
+            test ! -f build/t3k_pedal.bin
+            flags=()
+            if [ "$label" = parallel ]; then flags=(-j"$(nproc)"); fi
+            for config in release logging; do
+              if [ "$config" = logging ]; then
+                make clean > "$dir/clean.log"
+                flags+=(LOGGING=1)
+              fi
+              /usr/bin/time -f "BUILD $i $label $config wall=%e user=%U sys=%S" make "${flags[@]}" > "$dir/make.log" || { tail -n 50 "$dir/make.log"; exit 1; }
+              bin="build/t3k_pedal.bin"
+              test -s "$bin"
+              mv "$bin" "$dir/$i-$config.bin"
+              cmp "$dir/1-$config.bin" "$dir/$i-$config.bin"
+              sha256sum "$dir/$i-$config.bin"
+            done
+          done
+          if cmp -s "$dir/1-release.bin" "$dir/1-logging.bin"; then exit 1; fi
+          wc -c "$dir"/1-*.bin
