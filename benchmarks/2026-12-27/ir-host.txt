@@ -1,0 +1,176 @@
+Host clang++ -fno-fast-math 161076348349
+MATCH cabinet      cases=1000 identical=1000 max_ulps=0 at_limit=137 gain=0.0631..15.8489
+MATCH noise        cases=1000 identical=1000 max_ulps=0 at_limit=147 gain=0.0631..15.8489
+MATCH sparse       cases=1000 identical=1000 max_ulps=0 at_limit=138 gain=0.0631..15.8489
+MATCH dc           cases=1000 identical=1000 max_ulps=0 at_limit=146 gain=0.0631..15.8489
+MATCH ultrasonic   cases=1000 identical=1000 max_ulps=0 at_limit=914 gain=0.0631..15.8489
+MATCH band_tone    cases=1000 identical=1000 max_ulps=0 at_limit=300 gain=0.0631..15.8489
+MATCH silence      cases=1000 identical=1000 max_ulps=0 at_limit=0 gain=1.0000..1.0000
+MATCH impulse      cases=1000 identical=1000 max_ulps=0 at_limit=142 gain=0.0631..15.8489
+ACCURACY max dB from a direct DFT: base=1.00e-06 cand=1.00e-06
+RESULT PASS
+TIME taps=512 base       median=70.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=70.4 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=11.7 us  speedup: median of pairs=5.95 best=5.94
+TIME taps=2048 base       median=278.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=277.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=43.2 us  speedup: median of pairs=6.40 best=6.39
+TIME taps=4096 base       median=556.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=556.4 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=86.3 us  speedup: median of pairs=6.48 best=6.48
+RESULT PASS
+TIME taps=512 base       median=70.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=70.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=11.7 us  speedup: median of pairs=5.96 best=5.95
+TIME taps=2048 base       median=278.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=278.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=43.2 us  speedup: median of pairs=6.41 best=6.40
+TIME taps=4096 base       median=556.4 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=556.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=86.2 us  speedup: median of pairs=6.46 best=6.48
+RESULT PASS
+TIME taps=512 base       median=69.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=70.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=11.7 us  speedup: median of pairs=5.96 best=5.95
+TIME taps=2048 base       median=277.8 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=277.8 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=43.2 us  speedup: median of pairs=6.42 best=6.39
+TIME taps=4096 base       median=555.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=555.8 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=86.0 us  speedup: median of pairs=6.48 best=6.48
+RESULT PASS
+mutation odd: caught
+mutation lane: caught
+mutation power: caught
+Host g++ -fno-fast-math 161076348632
+MATCH cabinet      cases=1000 identical=1000 max_ulps=0 at_limit=137 gain=0.0631..15.8489
+MATCH noise        cases=1000 identical=1000 max_ulps=0 at_limit=147 gain=0.0631..15.8489
+MATCH sparse       cases=1000 identical=1000 max_ulps=0 at_limit=138 gain=0.0631..15.8489
+MATCH dc           cases=1000 identical=1000 max_ulps=0 at_limit=146 gain=0.0631..15.8489
+MATCH ultrasonic   cases=1000 identical=1000 max_ulps=0 at_limit=914 gain=0.0631..15.8489
+MATCH band_tone    cases=1000 identical=1000 max_ulps=0 at_limit=300 gain=0.0631..15.8489
+MATCH silence      cases=1000 identical=1000 max_ulps=0 at_limit=0 gain=1.0000..1.0000
+MATCH impulse      cases=1000 identical=1000 max_ulps=0 at_limit=142 gain=0.0631..15.8489
+ACCURACY max dB from a direct DFT: base=1.00e-06 cand=1.00e-06
+RESULT PASS
+TIME taps=512 base       median=83.8 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=83.8 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=12.0 us  speedup: median of pairs=7.01 best=7.01
+TIME taps=2048 base       median=331.7 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=331.7 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=42.3 us  speedup: median of pairs=7.83 best=7.81
+TIME taps=4096 base       median=663.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=663.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=82.8 us  speedup: median of pairs=8.01 best=7.98
+RESULT PASS
+TIME taps=512 base       median=83.8 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=83.8 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=12.0 us  speedup: median of pairs=7.01 best=7.01
+TIME taps=2048 base       median=331.5 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=331.5 us  speedup: median of pairs=1.00 best=1.01
+TIME taps=2048 cand       median=42.3 us  speedup: median of pairs=7.83 best=7.75
+TIME taps=4096 base       median=668.7 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=668.7 us  speedup: median of pairs=1.00 best=0.99
+TIME taps=4096 cand       median=82.8 us  speedup: median of pairs=8.01 best=7.94
+RESULT PASS
+TIME taps=512 base       median=85.5 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=85.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=12.0 us  speedup: median of pairs=7.06 best=6.93
+TIME taps=2048 base       median=332.5 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=331.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=42.3 us  speedup: median of pairs=7.84 best=7.83
+TIME taps=4096 base       median=663.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=663.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=82.8 us  speedup: median of pairs=8.00 best=7.98
+RESULT PASS
+mutation odd: caught
+mutation lane: caught
+mutation power: caught
+Host clang++ -ffast-math 161076348668
+MATCH cabinet      cases=1000 identical=1000 max_ulps=0 at_limit=137 gain=0.0631..15.8489
+MATCH noise        cases=1000 identical=1000 max_ulps=0 at_limit=147 gain=0.0631..15.8489
+MATCH sparse       cases=1000 identical=1000 max_ulps=0 at_limit=138 gain=0.0631..15.8489
+MATCH dc           cases=1000 identical=1000 max_ulps=0 at_limit=146 gain=0.0631..15.8489
+MATCH ultrasonic   cases=1000 identical=1000 max_ulps=0 at_limit=914 gain=0.0631..15.8489
+MATCH band_tone    cases=1000 identical=1000 max_ulps=0 at_limit=300 gain=0.0631..15.8489
+MATCH silence      cases=1000 identical=1000 max_ulps=0 at_limit=0 gain=1.0000..1.0000
+MATCH impulse      cases=1000 identical=1000 max_ulps=0 at_limit=142 gain=0.0631..15.8489
+ACCURACY max dB from a direct DFT: base=1.11e-06 cand=1.11e-06
+RESULT PASS
+TIME taps=512 base       median=76.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=76.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=9.6 us  speedup: median of pairs=7.89 best=7.89
+TIME taps=2048 base       median=309.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=309.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=36.2 us  speedup: median of pairs=8.53 best=8.52
+TIME taps=4096 base       median=622.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=622.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=71.8 us  speedup: median of pairs=8.66 best=8.65
+RESULT PASS
+TIME taps=512 base       median=75.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=75.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=9.6 us  speedup: median of pairs=7.90 best=7.88
+TIME taps=2048 base       median=309.4 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=309.5 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=36.2 us  speedup: median of pairs=8.53 best=8.52
+TIME taps=4096 base       median=622.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=622.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=71.8 us  speedup: median of pairs=8.66 best=8.64
+RESULT PASS
+TIME taps=512 base       median=75.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=76.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=9.6 us  speedup: median of pairs=7.89 best=7.89
+TIME taps=2048 base       median=309.4 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=309.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=36.2 us  speedup: median of pairs=8.53 best=8.51
+TIME taps=4096 base       median=622.2 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=622.2 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=71.8 us  speedup: median of pairs=8.66 best=8.65
+RESULT PASS
+mutation odd: caught
+mutation lane: caught
+mutation power: caught
+Host g++ -ffast-math 161076348698
+MATCH cabinet      cases=1000 identical=1000 max_ulps=0 at_limit=137 gain=0.0631..15.8489
+MATCH noise        cases=1000 identical=1000 max_ulps=0 at_limit=147 gain=0.0631..15.8489
+MATCH sparse       cases=1000 identical=1000 max_ulps=0 at_limit=138 gain=0.0631..15.8489
+MATCH dc           cases=1000 identical=1000 max_ulps=0 at_limit=146 gain=0.0631..15.8489
+MATCH ultrasonic   cases=1000 identical=1000 max_ulps=0 at_limit=914 gain=0.0631..15.8489
+MATCH band_tone    cases=1000 identical=1000 max_ulps=0 at_limit=300 gain=0.0631..15.8489
+MATCH silence      cases=1000 identical=1000 max_ulps=0 at_limit=0 gain=1.0000..1.0000
+MATCH impulse      cases=1000 identical=1000 max_ulps=0 at_limit=142 gain=0.0631..15.8489
+ACCURACY max dB from a direct DFT: base=1.48e-06 cand=1.48e-06
+RESULT PASS
+TIME taps=512 base       median=67.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=67.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=11.2 us  speedup: median of pairs=5.99 best=6.00
+TIME taps=2048 base       median=269.4 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=269.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=43.1 us  speedup: median of pairs=6.26 best=6.26
+TIME taps=4096 base       median=539.5 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=539.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=85.6 us  speedup: median of pairs=6.30 best=6.30
+RESULT PASS
+TIME taps=512 base       median=67.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=67.0 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=11.2 us  speedup: median of pairs=5.99 best=6.00
+TIME taps=2048 base       median=269.4 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=269.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=43.1 us  speedup: median of pairs=6.26 best=6.26
+TIME taps=4096 base       median=539.3 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=539.5 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=86.3 us  speedup: median of pairs=6.24 best=6.30
+RESULT PASS
+TIME taps=512 base       median=67.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 base_again median=67.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=512 cand       median=11.2 us  speedup: median of pairs=6.00 best=6.00
+TIME taps=2048 base       median=269.9 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 base_again median=270.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=2048 cand       median=43.1 us  speedup: median of pairs=6.26 best=6.26
+TIME taps=4096 base       median=540.1 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 base_again median=540.2 us  speedup: median of pairs=1.00 best=1.00
+TIME taps=4096 cand       median=85.6 us  speedup: median of pairs=6.31 best=6.30
+RESULT PASS
+mutation odd: caught
+mutation lane: caught
+mutation power: caught

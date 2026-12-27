@@ -1,0 +1,40 @@
+text	   data	    bss	    dec	    hex	filename
+ 148360	   4080	 339364	 491804	  7811c	out/base/t3k_pedal.elf
+ 148656	   4080	 339364	 492100	  78244	out/cand/t3k_pedal.elf
+ 153760	   4080	 339364	 497204	  79634	out/base-logging/t3k_pedal.elf
+ 154080	   4080	 339364	 497524	  79774	out/cand-logging/t3k_pedal.elf
+152456 out/base/t3k_pedal.bin
+152752 out/cand/t3k_pedal.bin
+
+Largest static stack frames in t3k_pedal.cpp, base:
+t3k_pedal.cpp:916:5:int main()	752	static
+t3k_pedal.cpp:842:13:void AudioCallback(daisy::AudioHandle::InterleavingInputBuffer, daisy::AudioHandle::InterleavingOutputBuffer, size_t)	96	static
+t3k_pedal.cpp:567:13:bool LoadPreset(uint32_t)	80	static
+t3k_pedal.cpp:502:13:bool LoadCapture(int, const uint8_t*, uint32_t)	80	static
+Largest static stack frames in t3k_pedal.cpp, cand:
+t3k_pedal.cpp:939:5:int main()	752	static
+t3k_pedal.cpp:590:13:bool LoadPreset(uint32_t)	128	static
+t3k_pedal.cpp:865:13:void AudioCallback(daisy::AudioHandle::InterleavingInputBuffer, daisy::AudioHandle::InterleavingOutputBuffer, size_t)	96	static
+t3k_pedal.cpp:525:13:bool LoadCapture(int, const uint8_t*, uint32_t)	80	static
+
+LOOP out/base/t3k_pedal.elf: instructions=12 points_x_taps=1 instructions_per_point_tap=12.000 stack_accesses=0
+  vfma.f64=4 vmov.f64=2 vldmia=1 vnmul.f64=1 cmp=1 vcvt.f64.f32=1 vmul.f64=1 bne=1
+  LLVM Cortex-M7 model: cycles_per_pass=50.0 cycles_per_point_tap=50.01 loop_total_for_4096_taps=13.11M
+LOOP out/cand/t3k_pedal.elf: instructions=23 points_x_taps=8 instructions_per_point_tap=2.875 stack_accesses=0
+  vsub.f64=8 vfma.f64=8 vldr=2 vcvt.f64.f32=2 adds=1 cmp=1 bne=1
+  LLVM Cortex-M7 model: cycles_per_pass=80.0 cycles_per_point_tap=10.00 loop_total_for_4096_taps=2.62M
+
+MATCH cabinet      cases=24 identical=24 max_ulps=0 at_limit=1 gain=0.0990..15.8489
+MATCH noise        cases=24 identical=24 max_ulps=0 at_limit=1 gain=0.1347..15.8489
+MATCH sparse       cases=24 identical=24 max_ulps=0 at_limit=2 gain=0.0631..15.8489
+MATCH dc           cases=24 identical=24 max_ulps=0 at_limit=5 gain=0.3334..15.8489
+MATCH ultrasonic   cases=24 identical=24 max_ulps=0 at_limit=16 gain=0.0866..15.8489
+MATCH band_tone    cases=24 identical=24 max_ulps=0 at_limit=6 gain=0.0631..15.8489
+MATCH silence      cases=24 identical=24 max_ulps=0 at_limit=0 gain=1.0000..1.0000
+MATCH impulse      cases=24 identical=24 max_ulps=0 at_limit=3 gain=0.0631..15.8489
+CALIBRATION instructions_per_tick=40.000
+INSTRUCTIONS taps=512 base=402360 cand=105200 ratio=3.82
+INSTRUCTIONS taps=2048 base=1582000 cand=400120 ratio=3.95
+INSTRUCTIONS taps=4096 base=3154880 cand=793320 ratio=3.98
+STACK bytes base=128 cand=192
+RESULT PASS
