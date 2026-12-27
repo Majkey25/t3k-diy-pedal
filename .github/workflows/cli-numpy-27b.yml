@@ -1,0 +1,31 @@
+name: Compare the CLI with and without NumPy
+on:
+  push:
+    branches: ['ci/cli-numpy-27b']
+permissions:
+  contents: read
+jobs:
+  compare:
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 568d4d1a048afbfda9732752846edc4384e34395
+          test "$(git rev-parse HEAD^^)" = 4ab84dfea8fbb4399c83f6ecb81f89c542e2fb91
+          python3 -B -m unittest -v test_pack_models
+          python3 -m venv env
+          if [ -f env/bin/python ]; then py=env/bin/python; else py=env/Scripts/python.exe; fi
+          "$py" -m pip install --only-binary=:all: numpy==2.4.2
+          "$py" -B compare_cli.py
