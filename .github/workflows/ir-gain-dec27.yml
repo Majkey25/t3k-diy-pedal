@@ -1,0 +1,135 @@
+# TEMPORARY: belongs on a throwaway ci/ir-gain* branch of the fork, never in the pull request.
+# Compares IrGain in this commit with the function at BASE.
+name: IrGain check
+
+on:
+  push:
+    branches: ["ci/ir-gain-dec27"]
+
+permissions:
+  contents: read
+
+env:
+  BASE: 4ab84dfea8fbb4399c83f6ecb81f89c542e2fb91
+
+jobs:
+  host:
+    name: Host ${{ matrix.cxx }} ${{ matrix.math }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+        math: [-ffast-math, -fno-fast-math]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Extract both functions
+        run: |
+          test "$(git rev-parse HEAD^)" = 6d333cd33213050d521f3d610d129eba3de7fd7b
+          test "$(git rev-parse HEAD^^)" = "$BASE"
+          git diff --exit-code HEAD^ -- t3k_pedal.cpp
+          git show "$BASE:t3k_pedal.cpp" > base_pedal.cpp
+          python3 ci/ir-gain/extract.py base_pedal.cpp t3k_pedal.cpp gen
+      - name: Build and compare
+        run: |
+          # -mfma: the M7 fuses in hardware, so the host must too. Both versions get the same flags.
+          build() { ${{ matrix.cxx }} -std=gnu++17 -O2 -Wall -mfma ${{ matrix.math }} -Ici/ir-gain -c "$1/base.cpp" -o "$1/base.o" &&
+                    ${{ matrix.cxx }} -std=gnu++17 -O2 -Wall -mfma ${{ matrix.math }} -Ici/ir-gain -c "$1/cand.cpp" -o "$1/cand.o" &&
+                    ${{ matrix.cxx }} -std=gnu++17 -O2 -Wall -Ici/ir-gain ci/ir-gain/host.cpp "$1/base.o" "$1/cand.o" -o "$1/host"; }
+          build gen
+          ./gen/host 1000 0
+          # Three more processes, timing only what the check above already proved equal.
+          set -o pipefail
+          for run in 1 2 3; do ./gen/host 8 200 | grep -E 'TIME|RESULT'; done
+      - name: The check must fail on a broken candidate
+        run: |
+          for m in odd lane power; do
+            python3 ci/ir-gain/extract.py base_pedal.cpp t3k_pedal.cpp "bad-$m" "$m"
+            ${{ matrix.cxx }} -std=gnu++17 -O2 -mfma ${{ matrix.math }} -Ici/ir-gain \
+              ci/ir-gain/host.cpp "bad-$m/base.cpp" "bad-$m/cand.cpp" -o "bad-$m/host"
+            if "./bad-$m/host" 60 0 > "bad-$m/log"; then echo "mutation $m was not caught"; exit 1; fi
+            grep -q '^RESULT FAIL' "bad-$m/log" || exit 1
+            echo "mutation $m: caught"
+          done
+
+  firmware:
+    name: Cortex-M7 firmware, size, stack and QEMU
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+          submodules: recursive
+
+      # The first two commands are the official firmware.yml ones. The rest only measures.
+      - name: Install arm-none-eabi-gcc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+          sudo apt-get install -y qemu-system-arm llvm
+          arm-none-eabi-gcc --version | head -1
+          qemu-system-arm --version | head -1
+
+      - name: Extract both functions
+        run: |
+          test "$(git rev-parse HEAD^)" = 6d333cd33213050d521f3d610d129eba3de7fd7b
+          test "$(git rev-parse HEAD^^)" = "$BASE"
+          git diff --exit-code HEAD^ -- t3k_pedal.cpp
+          git show "$BASE:t3k_pedal.cpp" > base_pedal.cpp
+          cp t3k_pedal.cpp cand_pedal.cpp
+          python3 ci/ir-gain/extract.py base_pedal.cpp cand_pedal.cpp gen
+
+      - name: Same float, instructions and stack on an emulated Cortex-M7
+        run: sh ci/ir-gain/target.sh gen
+
+      - name: Build every firmware image
+        run: |
+          make -j"$(nproc)" libdaisy > libdaisy.log 2>&1 || { tail -40 libdaisy.log; exit 1; }
+          build() { # name, source, make options
+            cp "$2" t3k_pedal.cpp
+            rm -rf build
+            mkdir -p out
+            make -j"$(nproc)" OPT="-O2 -fstack-usage" $3 > "out/$1.log" 2>&1 || { tail -40 "out/$1.log"; exit 1; }
+            mkdir -p "out/$1"
+            cp build/t3k_pedal.elf build/t3k_pedal.bin build/t3k_pedal.su "out/$1/"
+            cp "$2" "out/$1/t3k_pedal.cpp" # loops.py needs the lines the debug info refers to
+          }
+          build base base_pedal.cpp
+          build cand cand_pedal.cpp
+          build base-logging base_pedal.cpp LOGGING=1
+          build cand-logging cand_pedal.cpp LOGGING=1
+          build ab gen/ab_firmware.cpp LOGGING=1
+          cp cand_pedal.cpp t3k_pedal.cpp
+
+      - name: The stock make must give the same image
+        run: |
+          rm -rf build && make > /dev/null 2>&1
+          cmp build/t3k_pedal.bin out/cand/t3k_pedal.bin
+
+      - name: Report
+        run: |
+          set -o pipefail
+          mca=$(command -v llvm-mca || ls /usr/bin/llvm-mca-* 2>/dev/null | sort -V | tail -1 || true)
+          {
+            echo '```'
+            arm-none-eabi-size out/base/t3k_pedal.elf out/cand/t3k_pedal.elf out/base-logging/t3k_pedal.elf out/cand-logging/t3k_pedal.elf
+            stat -c '%s %n' out/base/t3k_pedal.bin out/cand/t3k_pedal.bin
+            echo
+            for v in base cand; do
+              echo "Largest static stack frames in t3k_pedal.cpp, $v:"
+              sort -t"$(printf '\t')" -k2 -nr "out/$v/t3k_pedal.su" | head -4
+            done
+            echo
+            python3 ci/ir-gain/loops.py out/base/t3k_pedal.elf out/base/t3k_pedal.cpp 1 $mca
+            python3 ci/ir-gain/loops.py out/cand/t3k_pedal.elf out/cand/t3k_pedal.cpp 8 $mca
+            echo
+            cat gen/target.log
+            echo '```'
+          } | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
