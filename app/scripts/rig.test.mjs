@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readRig, asPreset, candidates } from '../src/lib/rig.ts';
+import { sourceLevels } from '../src/lib/audition.ts';
 import { convertNamToNamb } from '../src/lib/namb.ts';
 
 // Synthetic fixtures with the pedal dimensions. No account or model downloads.
@@ -36,10 +37,13 @@ function tree(tag, fields, children = []) {
   return Buffer.concat([cstr(tag), count(Object.keys(fields).length), ...values, count(children.length), ...children]);
 }
 
-function desktop({ stereoEnabled = false, v2 = true, activeModelId = 7, effect = false, before = [], after = [] } = {}) {
+function desktop({
+  stereoEnabled = false, v2 = true, activeModelId = 7, effect = false, before = [], after = [], capture = model(),
+} = {}) {
   const cache = tree('ModelCache', {}, [
     tree('CachedModel', { modelId: 6, data: Buffer.from('unused invalid model') }),
-    tree('CachedModel', { modelId: 7, data: Buffer.from(JSON.stringify(model())) }),
+    tree('CachedModel', { modelId: 7, data: Buffer.from(JSON.stringify(capture)) }),
+    tree('CachedModel', { modelId: 9, data: Buffer.from('RIFF....WAVE') }),
   ]);
   const lane = tree('ChainBlocks', {}, [
     tree('ChainBlock', { type: 'nam', enabled: false }),
@@ -88,9 +92,44 @@ test('Zero mix still drives the next NAM through Output, unlike a bypassed block
   assert.equal(pair.stages[1].controls.mix, 0.25);
 });
 
+test('Desktop normalization applies the full gain to the NAM feeding the next model', async () => {
+  for (const [loudness, normalize, gainDb] of [[-36, true, 18], [-36, false, 0], [0, true, -18], [undefined, true, 0]]) {
+    const capture = { ...model(), metadata: { loudness } };
+    const { stages } = await readRig(desktop({ capture, before: [{ type: 'nam', normalize }] }));
+    assert.equal(stages[1].type, 'nam');
+    const node = { outputGain: {}, setNormalize(on) { this.normalize = on; } };
+    await sourceLevels(node, stages[0]);
+    assert.equal(node.normalize, false);
+    assert.equal(node.outputGain.value, 10 ** (gainDb / 20));
+  }
+});
+
 test('Desktop cab gain must cancel in the level match before a rig can be compared', async () => {
   await assert.rejects(readRig(desktop({ after: [{ type: 'ir', mix: 0.25 }] })), /100% wet/);
   await assert.rejects(readRig(desktop({ after: [{ type: 'ir' }, { type: 'nam' }] })), /last/);
+});
+
+test('Desktop mono cab uses the left impulse even when the right channel would cancel it', async t => {
+  const left = Float32Array.of(0.5, -0.25, 0, 0);
+  const right = left.map(x => -x);
+  const stereo = { numberOfChannels: 2, duration: left.length / 48000, getChannelData: i => [left, right][i] };
+  globalThis.OfflineAudioContext = class {
+    async decodeAudioData() { return stereo; }
+    createBuffer(numberOfChannels, length) {
+      const data = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+      return { numberOfChannels, getChannelData: i => data[i] };
+    }
+  };
+  t.after(() => { delete globalThis.OfflineAudioContext; });
+  const cab = { type: 'ir', activeModelId: 9 };
+  const mono = await readRig(desktop({ after: [{ ...cab, irStereo: false }] }));
+  assert.equal(mono.stages[1].original.numberOfChannels, 1);
+  assert.deepEqual(mono.stages[1].original.getChannelData(0), left);
+  for (const fields of [cab, { ...cab, irStereo: true }]) {
+    const rig = await readRig(desktop({ after: [fields] }));
+    assert.equal(rig.stages[1].original, stereo);
+    assert.deepEqual(asPreset(rig.stages).ir.samples, asPreset(mono.stages).ir.samples);
+  }
 });
 
 test('Container rates must agree and all thresholds must increase, including unselected tiers', async () => {
@@ -126,6 +165,19 @@ test('A2 comparison keeps Full locally but writes Lite only and uses the contain
   const preset = asPreset(stages);
   assert.equal(preset.nam.namJson.weights.length, 1871);
   assert.deepEqual(preset.nam.namJson.metadata, container.metadata);
+});
+
+test('Distilled Lite models can omit inactive gating', async () => {
+  const m = model();
+  const layer = m.config.layers[0];
+  delete layer.gating_mode;
+  for (const gated of [undefined, false]) {
+    layer.gated = gated;
+    const { stages } = await readRig(file(m));
+    assert.doesNotThrow(() => convertNamToNamb(stages[0].lite));
+  }
+  layer.gated = true;
+  await assert.rejects(readRig(file(m)), /compatible Lite/);
 });
 
 test('Wrong rate, missing weights and impostors with the right weight count are rejected', async () => {
@@ -164,8 +216,11 @@ test('Mix v1 preserves raw stage order and excludes its monitor trim', async () 
   const mix = { format: 't3k-mix', version: 1, sampleRate: 48000, outputGainDb: 5, stages };
   const rig = await readRig(file(mix, 'pair.mix.json'));
   assert.deepEqual(rig.stages.map(s => s.name), ['Drive', 'Amp']);
+  const copy = await readRig(file(mix, 'pair.mix (1).json'));
+  assert.deepEqual(copy.stages, rig.stages);
   assert.ok(rig.warnings[0].includes('trim'));
   assert.ok(rig.stages.every(s => !s.normalize));
+  await assert.rejects(readRig(file({ ...mix, format: 'other' }, 'other.json')), /Mix v1/);
   await assert.rejects(readRig(file({ ...mix, version: 2 }, 'pair.mix.json')), /Mix v1/);
   stages[0].type = 'ir';
   await assert.rejects(readRig(file(mix, 'pair.mix.json')), /Invalid Mix/);

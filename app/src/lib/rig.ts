@@ -14,6 +14,7 @@ type Source = {
   bytes: Uint8Array;
   slim: number;
   normalize: boolean;
+  irStereo?: boolean;
   controls?: Controls;
 };
 
@@ -85,7 +86,10 @@ function desktop(bytes: Uint8Array, warnings: string[]): Source[] {
       input: 10 ** ((pre - 0.5) * 48 / 20),
       output: 10 ** ((post - 0.5) * 48 / 20), mix,
     };
-    sources.push({ type, name, bytes: data, slim, normalize: fields.normalize !== false, controls });
+    sources.push({
+      type, name, bytes: data, slim, controls,
+      normalize: fields.normalize !== false, irStereo: fields.irStereo !== false,
+    });
     levelDb = 0;
   }
   if (hasDryTrim) warnings.push('A includes Output from blocks at 0% Mix. Those trims do not transfer to B.');
@@ -138,10 +142,11 @@ function checkedModel(json: ReturnType<typeof JSON.parse>, channels: number, nam
     (layer.groups_input ?? 1) === 1 && (layer.groups_input_mixin ?? 1) === 1 && (layer.layer1x1.groups ?? 1) === 1 &&
     head?.out_channels === 1 && head.kernel_size === 16 && head.bias === true &&
     !Object.keys(layer).some(key => key.endsWith('_film') && layer[key]?.active) && !layer.slimmable &&
-    [layer.kernel_sizes, layer.dilations, layer.activation, layer.gating_mode].every(list => Array.isArray(list) && list.length === taps.length) &&
+    [layer.kernel_sizes, layer.dilations, layer.activation].every(list => Array.isArray(list) && list.length === taps.length) &&
+    (layer.gating_mode === undefined ? layer.gated === undefined || layer.gated === false :
+      Array.isArray(layer.gating_mode) && layer.gating_mode.length === taps.length && layer.gating_mode.every((g: unknown) => g === 'none')) &&
     taps.every((d, i) => layer.dilations[i] === d && layer.kernel_sizes[i] === (i === 14 || i === 15 ? 15 : 6) &&
-      layer.activation?.[i]?.type === 'LeakyReLU' && layer.activation[i].negative_slope === 0.01 &&
-      layer.gating_mode?.[i] === 'none') &&
+      layer.activation?.[i]?.type === 'LeakyReLU' && layer.activation[i].negative_slope === 0.01) &&
     Array.isArray(weights) && weights.length === (channels === 3 ? PEDAL_WEIGHT_COUNT : 12146) &&
     weights.every(x => Number.isFinite(x) && Number.isFinite(Math.fround(x)));
   if (!valid) throw new Error(name + ' needs a 48 kHz A2 model with a compatible Lite tier. You can also load a distilled Lite file.');
@@ -171,13 +176,21 @@ async function prepare(source: Source): Promise<RigStage> {
   }
   if (decoder.decode(bytes.subarray(0, 4)) !== 'RIFF' || decoder.decode(bytes.subarray(8, 12)) !== 'WAVE')
     throw new Error(name + ' must be a WAV cab impulse.');
-  const original = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice().buffer);
+  const context = new OfflineAudioContext(1, 1, 48000);
+  let original = await context.decodeAudioData(bytes.slice().buffer);
   const channel = original.getChannelData(0);
   if (original.duration > 2 || original.numberOfChannels > 2 || !channel.every(Number.isFinite) || !channel.some(x => Math.abs(x) > 1e-10))
     throw new Error(name + ' needs a non-silent mono or stereo cabinet IR up to two seconds.');
   const processed = processIr(channel, 48000);
   if (!processed.every(Number.isFinite) || !processed.some(x => x !== 0)) throw new Error('Could not prepare ' + name);
-  if (original.numberOfChannels > 1) changes.push('left channel only');
+  if (original.numberOfChannels > 1) {
+    changes.push('left channel only');
+    // The desktop mono convolver uses channel zero, without a stereo downmix.
+    if (source.irStereo === false) {
+      original = context.createBuffer(1, channel.length, 48000);
+      original.getChannelData(0).set(channel);
+    }
+  }
   if (processed.length < channel.length) changes.push('trimmed');
   changes.push('minimum phase · ' + processed.length + ' taps');
   return { type, name, original, processed, changes, controls };
@@ -189,7 +202,7 @@ export async function readRig(file: File): Promise<Rig> {
   const name = file.name.slice(0, 128);
   const warnings: string[] = [];
   const sources: Source[] = /\.t3kpreset$/i.test(file.name) ? desktop(bytes, warnings)
-    : /\.mix\.json$/i.test(file.name) ? mix(bytes, warnings)
+    : /\.json$/i.test(file.name) ? mix(bytes, warnings)
     : /\.nam$/i.test(file.name) ? [{ type: 'nam', name, bytes, slim: 1, normalize: false }]
     : [];
   if (!sources.length || sources.length > MAX_STAGES || sources[0].type !== 'nam')

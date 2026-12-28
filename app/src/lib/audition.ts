@@ -1,7 +1,6 @@
 import { Chain, IrNode, NamEngine } from 'neural-amp-modeler-wasm';
 import type { NamNode, Stage } from 'neural-amp-modeler-wasm';
-import type { RigStage } from './rig';
-import { candidates } from './rig';
+import { candidates, type RigStage } from './rig.ts';
 
 // A fixed, local phrase lets both sides hear the same pick attacks. Leave
 // silence for the Web Audio engine's load fade before the first note.
@@ -30,6 +29,14 @@ export function cabBuffer(context: BaseAudioContext, samples: ArrayLike<number>)
   const buffer = context.createBuffer(1, samples.length, RATE);
   buffer.getChannelData(0).set(samples);
   return buffer;
+}
+
+// Presets omit the desktop loudness target. Match its -18 dB default
+// without WASM's +/-12 dB cap before driving the next model.
+export async function sourceLevels(node: NamNode, stage: Extract<RigStage, { type: 'nam' }>) {
+  const loudness = stage.original.metadata.loudness;
+  await node.setNormalize(false);
+  node.outputGain.value = stage.normalize && loudness != null ? 10 ** ((-18 - loudness) / 20) : 1;
 }
 
 // Mirror the default hardware calibration and StageChain in t3k_pedal.cpp.
@@ -62,7 +69,7 @@ async function render(stages: RigStage[], pedal: boolean, signal: AbortSignal) {
         nodes.push(node);
         await node.loadModel(JSON.stringify(pedal ? stage.lite : stage.original));
         if (pedal) await pedalLevels(node, stage.lite, stages[i + 1]?.type === 'nam');
-        else await node.setNormalize(stage.normalize);
+        else await sourceLevels(node, stage);
         processor = node;
       } else {
         const ir = new IrNode(context);
