@@ -205,13 +205,19 @@ class PresetSwitch
 {
     static_assert(std::atomic<unsigned>::is_always_lock_free, "ISR needs lock-free loads");
     std::atomic<unsigned> requested_{0}, playing_{0};
+    int preset_[2] = {}; // Main loop only. USB reads the slot on the acknowledged side.
     float previous_ = 0.f;
     bool was_active_ = false;
 
   public:
     unsigned Playing() const { return playing_.load(std::memory_order_acquire); }
+    int CurrentPreset() const { return preset_[Playing()]; }
     bool Ready() const { return Playing() == requested_.load(std::memory_order_relaxed); }
-    void Publish(unsigned side) { requested_.store(side, std::memory_order_release); }
+    void Publish(unsigned side, int preset)
+    {
+        preset_[side] = preset;
+        requested_.store(side, std::memory_order_release);
+    }
 
     // Render one real block even on the switching callback. Smooth a step
     // over the first 16 frames (1/3 ms at 48 kHz) from the last mono output

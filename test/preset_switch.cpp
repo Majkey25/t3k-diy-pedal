@@ -34,15 +34,19 @@ void TestAudio()
         assert(calls == before + 1); // No skipped or duplicate render.
     };
 
+    handoff.Publish(0, 2); // Boot in slot 3.
     for(int i = 0; i < 250; ++i)
     {
         block(true); // Preparation can last any number of callback periods.
         for(float s : out)
             assert(s == wet[0]);
     }
-    handoff.Publish(1);
+    handoff.Publish(1, 3);
     assert(!handoff.Ready() && handoff.Playing() == 0);
+    assert(handoff.CurrentPreset() == 2);
     block(true);
+    // A bank request can arrive before the next rotary service.
+    assert(handoff.CurrentPreset() == 3);
     assert(handoff.Ready() && handoff.Playing() == 1);
     for(size_t i = 0; i < frames; ++i)
     {
@@ -56,14 +60,16 @@ void TestAudio()
 
     // An identical level stays exactly flat, even on the switching block.
     wet[0] = wet[1];
-    handoff.Publish(0);
+    handoff.Publish(0, 1);
     block(true);
+    assert(handoff.CurrentPreset() == 1);
     for(float sample : out)
         assert(sample == wet[1]);
 
     // Explicit bypass is never smoothed or interrupted by a bank change.
-    handoff.Publish(1);
+    handoff.Publish(1, 0);
     block(false);
+    assert(handoff.CurrentPreset() == 0);
     for(float sample : out)
         assert(sample == dry);
     assert(handoff.Ready() && handoff.Playing() == 1);
@@ -72,7 +78,7 @@ void TestAudio()
 
     // Only a deliberate empty selection returns to dry when active.
     wet[0] = dry;
-    handoff.Publish(0);
+    handoff.Publish(0, 2);
     block(true);
     assert(out.back() == dry);
     block(true);
@@ -100,9 +106,10 @@ void TestHandoff()
         installed[idle] = -1;
         std::this_thread::yield();
         installed[idle] = i;
-        handoff.Publish(idle);
+        handoff.Publish(idle, i);
         while(!handoff.Ready())
             std::this_thread::yield();
+        assert(handoff.CurrentPreset() == i);
     }
     stop.store(true);
     audio.join();
@@ -284,7 +291,7 @@ void TestPlan()
                     for(size_t i = start; i < frames; ++i)
                         assert(out[2*i] == expected[i] && out[2*i + 1] == expected[i]);
                 };
-                handoff.Publish(side);
+                handoff.Publish(side, 0);
                 compare(current, 0);
 
                 assert(read(p, target));
@@ -299,7 +306,7 @@ void TestPlan()
                 assert(p.WarmStep(idle.inst)); // polling twice must not advance the capture
 
                 reference.Reference(p);
-                handoff.Publish(side ^ 1u);
+                handoff.Publish(side ^ 1u, 1);
                 for(int block = 0; block < 16; ++block)
                     compare(p, block == 0 ? 15 : 0);
             }

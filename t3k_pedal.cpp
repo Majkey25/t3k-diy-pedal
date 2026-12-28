@@ -116,9 +116,6 @@ static Switch rotary1, rotary2, rotary3, rotary4;
 static GPIO   led_status;
 static GPIO   led_preset[4];
 
-// Currently loaded preset (0-3), driven by the rotary switch position.
-static volatile int current_preset = 0;
-
 // Set from the audio callback when |sample| crosses the clip threshold;
 // consumed by the main loop to drive the status LED's clip blink.
 static constexpr float kClipThreshold = 0.98f;
@@ -581,7 +578,7 @@ static void PrintBankDirectory()
         hw.PrintLine("version=%lu presets=%lu current=%d",
                      (unsigned long)bank->version,
                      (unsigned long)bank->num_presets,
-                     current_preset + 1);
+                     preset_switch.CurrentPreset() + 1);
         const PresetEntry* entries = reinterpret_cast<const PresetEntry*>(
             reinterpret_cast<const uint8_t*>(bank) + sizeof(ModelBankHeader));
         for(uint32_t i = 0; i < bank->num_presets && i < 16; i++) // 16: sanity cap
@@ -609,19 +606,19 @@ static void PrintBankDirectory()
 // detent supersedes unfinished work. Never publish between detents.
 static void ServicePresetSwitch(int selected)
 {
-    static int last_selection = current_preset;
-    static int preparing = -1;
-    static int published = -1;
-#ifdef LOGGING
-    static uint32_t start;
-#endif
     if(!preset_switch.Ready())
         return;
 
-    if(published >= 0)
+    const int current_preset = preset_switch.CurrentPreset();
+    static int last_selection = current_preset;
+    static int displayed = current_preset;
+    static int preparing = -1;
+#ifdef LOGGING
+    static uint32_t start;
+#endif
+    if(displayed != current_preset)
     {
-        current_preset = published;
-        published = -1;
+        displayed = current_preset;
         UpdatePresetLeds(current_preset);
         LOG("Preset %d active after %lu ms", current_preset + 1,
             (unsigned long)(System::GetNow() - start));
@@ -646,9 +643,8 @@ static void ServicePresetSwitch(int selected)
     }
     if(preparing >= 0 && selected == preparing && pending.WarmStep(nam_inst[idle]))
     {
-        published = preparing;
+        preset_switch.Publish(idle, preparing);
         preparing = -1;
-        preset_switch.Publish(idle);
     }
 }
 
@@ -913,10 +909,9 @@ int main(void)
     int boot_preset = ReadRotaryPreset();
     if(boot_preset < 0 || (uint32_t)boot_preset >= GetBankNumPresets())
         boot_preset = 0;
-    current_preset = boot_preset;
 
     LOG("Loading preset from bank at 0x%08lX", (unsigned long)MODEL_BANK_ADDR);
-    if(PreparePreset(current_preset, 0))
+    if(PreparePreset(boot_preset, 0))
     {
         while(!pending.WarmStep(nam_inst[0])) {}
     }
@@ -926,7 +921,8 @@ int main(void)
         chains[0].has_ir = false;
         LOG("No valid preset at boot, passing input through");
     }
-    UpdatePresetLeds(current_preset);
+    preset_switch.Publish(0, boot_preset);
+    UpdatePresetLeds(boot_preset);
 
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CYCCNT = 0;
@@ -1095,7 +1091,7 @@ int main(void)
                 100.0f * (float)cb_max_cycles / kBlockBudgetCycles,
                 (unsigned long)cb_overruns,
                 effect_active ? "ACTIVE" : "BYPASS",
-                current_preset + 1);
+                preset_switch.CurrentPreset() + 1);
             LOG("  knobs gain=%.3f vol=%.3f bass=%.3f mid=%.3f treble=%.3f gate=%.3f",
                 knob_gain,
                 knob_volume,
