@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readRig, asPreset, candidates } from '../src/lib/rig.ts';
-import { sourceLevels } from '../src/lib/audition.ts';
+import { createProbe, sourceLevels } from '../src/lib/audition.ts';
 import { convertNamToNamb } from '../src/lib/namb.ts';
 
 // Synthetic fixtures with the pedal dimensions. No account or model downloads.
@@ -90,6 +90,23 @@ test('Zero mix still drives the next NAM through Output, unlike a bypassed block
   assert.equal(pair.stages.length, 2);
   assert.equal(pair.stages[1].controls.level, 10 ** (12 / 20));
   assert.equal(pair.stages[1].controls.mix, 0.25);
+});
+
+test('A comparison copies one probe into separate render buffers', () => {
+  const inputs = [];
+  const context = {
+    createBuffer(channels, length, rate) {
+      assert.deepEqual([channels, length, rate], [1, 68800, 48000]);
+      return { getChannelData: () => ({ set: samples => inputs.push(samples) }) };
+    },
+  };
+  const probe = createProbe();
+  assert.notEqual(probe(context), probe(context));
+  createProbe()(context);
+  assert.equal(inputs.length, 3);
+  assert.equal(inputs[0], inputs[1]);
+  assert.notEqual(inputs[0], inputs[2]);
+  assert.deepEqual(inputs[0], inputs[2]);
 });
 
 test('Desktop normalization applies the full gain to the NAM feeding the next model', async () => {

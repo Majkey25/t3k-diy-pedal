@@ -10,9 +10,8 @@ const LEAD = RATE / 10;
 const FRAMES = LEAD + NOTE * 4;
 const PICK = [82.407, 123.471, 164.814, 246.942];
 
-function phrase(context: BaseAudioContext) {
-  const b = context.createBuffer(1, FRAMES, RATE);
-  const x = b.getChannelData(0);
+function phrase() {
+  const x = new Float32Array(FRAMES);
   PICK.forEach((f, index) => {
     for (let i = 0; i < NOTE; i++) {
       const t = i / RATE;
@@ -22,13 +21,21 @@ function phrase(context: BaseAudioContext) {
       x[LEAD + index * NOTE + i] = (index % 2 ? 0.1 : 0.04) * y * Math.min(1, i / 32, (NOTE - i) / 256);
     }
   });
-  return b;
+  return x;
 }
 
-export function cabBuffer(context: BaseAudioContext, samples: ArrayLike<number>) {
+function monoBuffer(context: BaseAudioContext, samples: ArrayLike<number>) {
   const buffer = context.createBuffer(1, samples.length, RATE);
   buffer.getChannelData(0).set(samples);
   return buffer;
+}
+
+export { monoBuffer as cabBuffer };
+
+// Keep the samples local to one comparison. Each render owns its AudioBuffer.
+export function createProbe() {
+  let samples: Float32Array | undefined;
+  return (context: BaseAudioContext) => monoBuffer(context, samples ??= phrase());
 }
 
 // Presets omit the desktop loudness target. Match its -18 dB default
@@ -54,7 +61,7 @@ export async function pedalLevels(node: NamNode, model: unknown, feedsNam: boole
   node.outputGain.value = 10 ** (outputDb / 20);
 }
 
-async function render(stages: RigStage[], pedal: boolean, signal: AbortSignal) {
+async function render(stages: RigStage[], pedal: boolean, signal: AbortSignal, probe: ReturnType<typeof createProbe>) {
   signal.throwIfAborted();
   const context = new OfflineAudioContext(1, FRAMES, RATE);
   const engine = await NamEngine.attach(context);
@@ -73,7 +80,7 @@ async function render(stages: RigStage[], pedal: boolean, signal: AbortSignal) {
         processor = node;
       } else {
         const ir = new IrNode(context);
-        ir.load(pedal ? cabBuffer(context, stage.processed) : stage.original);
+        ir.load(pedal ? monoBuffer(context, stage.processed) : stage.original);
         processor = ir;
       }
       if (pedal || !stage.controls) path.push(processor);
@@ -95,7 +102,7 @@ async function render(stages: RigStage[], pedal: boolean, signal: AbortSignal) {
       }
     }
     const source = context.createBufferSource();
-    source.buffer = phrase(context);
+    source.buffer = probe(context);
     const chain = new Chain(context, path);
     source.connect(chain.input);
     chain.output.connect(context.destination);
@@ -138,12 +145,13 @@ function profile(audio: AudioBuffer) {
 }
 
 export async function compare(stages: RigStage[], signal: AbortSignal, distilled?: RigStage) {
-  const reference = await render(stages, false, signal);
+  const probe = createProbe();
+  const reference = await render(stages, false, signal, probe);
   const target = profile(reference);
   const fits = [];
   const pairs = distilled ? [[distilled]] : candidates(stages);
   for (const pair of pairs) {
-    const audio = await render(pair, true, signal);
+    const audio = await render(pair, true, signal, probe);
     const delta = profile(audio).reduce((sum, level, i) => sum + Math.abs(level - target[i]), 0) / target.length;
     fits.push({ stages: pair, delta, audio });
   }
